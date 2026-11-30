@@ -43,17 +43,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  /// Guarda la URL si cambió.
+  /// Guarda la URL si cambió (solo en modo Servidor).
   Future<void> _guardarServidor() async {
     final actual = ref.read(settingsProvider);
-    final nuevo = ApiSettings(baseUrl: _url.text);
+    if (actual.esDemo) return;
+    final nuevo = actual.copyWith(baseUrl: _url.text);
     if (nuevo.normalizedBaseUrl != actual.normalizedBaseUrl) {
       await ref.read(settingsProvider.notifier).save(nuevo);
     }
   }
 
+  Future<void> _cambiarModo(ModoConexion modo) async {
+    setState(() {
+      _error = null;
+      _ping = null;
+    });
+    final actual = ref.read(settingsProvider);
+    await ref.read(settingsProvider.notifier).save(
+          actual.copyWith(modo: modo, baseUrl: _url.text.trim().isEmpty ? null : _url.text),
+        );
+  }
+
   Future<void> _entrar() async {
-    final errorUrl = validarBaseUrl(_url.text);
+    final esDemo = ref.read(settingsProvider).esDemo;
+    final errorUrl = esDemo ? null : validarBaseUrl(_url.text);
     if (errorUrl != null) {
       _formKey.currentState!.validate();
       setState(() => _error = 'Servidor: $errorUrl');
@@ -85,7 +98,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _ping = 'Probando…');
     final api = ApiClient(
-      httpClient: ref.read(httpClientProvider),
+      httpClient: ref.read(realHttpClientProvider),
       settings: ApiSettings(baseUrl: _url.text),
       timeout: const Duration(seconds: 8),
     );
@@ -102,6 +115,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final modo = ref.watch(settingsProvider.select((s) => s.modo));
+    final esDemo = modo == ModoConexion.demo;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -126,6 +141,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineMedium,
                       ),
+                      const SizedBox(height: 16),
+                      SegmentedButton<ModoConexion>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ModoConexion.api,
+                            label: Text('Servidor'),
+                            icon: Icon(Icons.dns_outlined),
+                          ),
+                          ButtonSegment(
+                            value: ModoConexion.demo,
+                            label: Text('Demo sin backend'),
+                            icon: Icon(Icons.science_outlined),
+                          ),
+                        ],
+                        selected: {modo},
+                        onSelectionChanged: _enviando
+                            ? null
+                            : (s) => _cambiarModo(s.first),
+                      ),
+                      if (esDemo) ...[
+                        const SizedBox(height: 12),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              'Datos de demostración en el teléfono, sin '
+                              'servidor. Lo que crees se pierde al cerrar '
+                              'la app.
+Usuarios: admin / admin123 '
+                              '(ADMIN) · vendedor / vendedor123.',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                       TextFormField(
                         controller: _usuario,
@@ -175,6 +225,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         label: const Text('Iniciar sesión'),
                       ),
                       const SizedBox(height: 24),
+                      if (!esDemo)
                       ExpansionTile(
                         tilePadding: EdgeInsets.zero,
                         maintainState: true,

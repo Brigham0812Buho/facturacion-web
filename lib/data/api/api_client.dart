@@ -89,11 +89,30 @@ class ApiClient {
     return utf8.decode(response.bodyBytes, allowMalformed: true);
   }
 
+  /// GET de JSON que además devuelve los headers de la respuesta (con
+  /// nombres en minúscula), p. ej. `x-catalogo-origen` de GET /productos.
+  Future<({Object? cuerpo, Map<String, String> headers})> getConHeaders(
+    String path,
+  ) async {
+    final response = await _send(
+      () => _http.get(uri(path), headers: _headers(auth: true)),
+      auth: true,
+    );
+    return (
+      cuerpo: _decodificar(response),
+      headers: {
+        for (final e in response.headers.entries) e.key.toLowerCase(): e.value,
+      },
+    );
+  }
+
   Future<Object?> _json(
     Future<http.Response> Function() request, {
     required bool auth,
-  }) async {
-    final response = await _send(request, auth: auth);
+  }) async =>
+      _decodificar(await _send(request, auth: auth));
+
+  Object? _decodificar(http.Response response) {
     final text = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (text.trim().isEmpty) return null; // p. ej. 204 No Content
     try {

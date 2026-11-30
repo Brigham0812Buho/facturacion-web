@@ -56,9 +56,15 @@ class ApiProductoRepository implements ProductoRepository {
   final ApiClient _api;
 
   @override
-  Future<List<Producto>> listar() async {
-    final data = asJsonList(await _api.get('/productos'));
-    return data.map(ProductoMapper.fromJson).toList();
+  Future<List<Producto>> listar() async => (await catalogo()).productos;
+
+  @override
+  Future<Catalogo> catalogo() async {
+    final r = await _api.getConHeaders('/productos');
+    return Catalogo(
+      productos: asJsonList(r.cuerpo).map(ProductoMapper.fromJson).toList(),
+      origenHeader: r.headers['x-catalogo-origen'],
+    );
   }
 
   @override

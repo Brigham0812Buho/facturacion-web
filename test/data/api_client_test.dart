@@ -433,6 +433,30 @@ void main() {
       );
     });
 
+    test('catálogo lee X-Catalogo-Origen (almacen-mock / local)', () async {
+      backend.on(
+        'GET',
+        '/productos',
+        (_) => http.Response.bytes(
+          utf8.encode('[$productoJson]'),
+          200,
+          headers: {
+            'content-type': 'application/json',
+            'x-catalogo-origen': 'almacen-mock',
+          },
+        ),
+      );
+      final c = await ApiProductoRepository(backend.api(settings, 'jwt')).catalogo();
+      expect(c.productos.single.id, 4);
+      expect(c.origen, Catalogo.origenAlmacenSimulado);
+
+      // Sin header: se deduce del `origen` de cada producto (null si no viene).
+      backend.on('GET', '/productos', (_) => jsonResponse('[$productoJson]'));
+      final sinHeader = await ApiProductoRepository(backend.api(settings, 'jwt')).catalogo();
+      expect(sinHeader.origenHeader, isNull);
+      expect(sinHeader.origen, isNull);
+    });
+
     test('verificarAcceso cuenta clientes', () async {
       backend.on('GET', '/clientes', (_) => jsonResponse('[$clienteJson]'));
       expect(await ApiConexionRepository(backend.api()).verificarAcceso(), 1);

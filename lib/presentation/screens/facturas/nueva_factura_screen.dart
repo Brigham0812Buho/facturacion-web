@@ -68,7 +68,7 @@ class _NuevaFacturaScreenState extends ConsumerState<NuevaFacturaScreen> {
     try {
       final factura = await repo.crear(draft.toNuevaFactura());
       await historial.registrar(factura);
-      container.invalidate(productosProvider); // el stock cambió
+      container.invalidate(catalogoProvider); // el stock cambió
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
@@ -443,7 +443,7 @@ class _ProductoPickerState extends ConsumerState<_ProductoPicker> {
           Expanded(
             child: AsyncValueView<List<Producto>>(
               value: productos,
-              onRetry: () => ref.invalidate(productosProvider),
+              onRetry: () => ref.invalidate(catalogoProvider),
               data: (lista) {
                 final filtrados = lista
                     .where((p) => p.activo)
@@ -465,7 +465,7 @@ class _ProductoPickerState extends ConsumerState<_ProductoPicker> {
                 return ListView.builder(
                   itemCount: filtrados.length + 1,
                   itemBuilder: (context, indice) {
-                    if (indice == 0) return CatalogoOrigenBanner(productos: lista);
+                    if (indice == 0) return const CatalogoOrigenBanner();
                     final p = filtrados[indice - 1];
                     return ListTile(
                       enabled: p.stock > 0,

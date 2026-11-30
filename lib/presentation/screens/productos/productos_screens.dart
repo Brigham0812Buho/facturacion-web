@@ -27,7 +27,7 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
       builder: (_) => AjusteStockDialog(producto: p),
     );
     if (actualizado != null && mounted) {
-      ref.invalidate(productosProvider);
+      ref.invalidate(catalogoProvider);
       showInfoSnackBar(
         context,
         'Stock de ${actualizado.descripcion}: ${actualizado.stock}',
@@ -58,16 +58,16 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
           final creado = await Navigator.of(context).push<Producto>(
             MaterialPageRoute(builder: (_) => const ProductoFormScreen()),
           );
-          if (creado != null) ref.invalidate(productosProvider);
+          if (creado != null) ref.invalidate(catalogoProvider);
         },
         icon: const Icon(Icons.add),
         label: const Text('Nuevo'),
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.refresh(productosProvider.future),
+        onRefresh: () => ref.refresh(catalogoProvider.future),
         child: AsyncValueView<List<Producto>>(
           value: productos,
-          onRetry: () => ref.invalidate(productosProvider),
+          onRetry: () => ref.invalidate(catalogoProvider),
           data: (lista) {
             final filtrados = lista
                 .where(
@@ -95,7 +95,7 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
               separatorBuilder: (_, i) =>
                   i == 0 ? const SizedBox.shrink() : const Divider(height: 1),
               itemBuilder: (context, i) => i == 0
-                  ? CatalogoOrigenBanner(productos: lista)
+                  ? const CatalogoOrigenBanner()
                   : _ProductoTile(
                       producto: filtrados[i - 1],
                       onAjustar: () => _ajustar(filtrados[i - 1]),

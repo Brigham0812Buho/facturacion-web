@@ -55,7 +55,8 @@ Future<void> _pumpApp(
         initialSettingsProvider.overrideWithValue(settings),
         initialSesionProvider.overrideWithValue(sesion),
         sharedPreferencesProvider.overrideWithValue(prefs),
-        httpClientProvider.overrideWithValue(httpClient),
+        // Solo la red real se simula aquí; el modo Demo usa su propio backend.
+        realHttpClientProvider.overrideWithValue(httpClient),
       ],
       child: const FacturacionApp(),
     ),
@@ -90,6 +91,29 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, 'Clientes'));
     await tester.pumpAndSettle();
     expect(find.text('Sin clientes'), findsOneWidget);
+  });
+
+  testWidgets('modo Demo: login sin backend y catálogo de ejemplo', (tester) async {
+    await _pumpApp(
+      tester,
+      settings: const ApiSettings(
+        baseUrl: ApiSettings.defaultBaseUrl,
+        modo: ModoConexion.demo,
+      ),
+    );
+    expect(find.textContaining('admin / admin123'), findsOneWidget);
+    // En Demo no se pide URL de servidor.
+    expect(find.text('Servidor'), findsOneWidget); // solo el botón del selector
+    await tester.enterText(find.widgetWithText(TextFormField, 'Usuario'), 'admin');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Contraseña'), 'admin123');
+    await tester.tap(find.text('Iniciar sesión'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Productos'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Catálogo del Almacén simulado'), findsOneWidget);
+    expect(find.text('Arroz extra 1 kg'), findsOneWidget);
   });
 
   testWidgets('con sesión vencida vuelve al login', (tester) async {

@@ -27,6 +27,9 @@ abstract interface class ClienteRepository {
 
 abstract interface class ProductoRepository {
   Future<List<Producto>> listar();
+
+  /// `GET /productos` con el origen del catálogo (header X-Catalogo-Origen).
+  Future<Catalogo> catalogo();
   Future<Producto> obtener(int id);
   Future<Producto> crear(NuevoProducto producto);
   Future<Producto> ajustarStock(int productoId, AjusteStock ajuste);

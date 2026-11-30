@@ -66,6 +66,28 @@ class Producto {
       );
 }
 
+/// Resultado de `GET /productos`: productos y origen del catálogo.
+class Catalogo {
+  const Catalogo({required this.productos, this.origenHeader});
+
+  /// `almacen-mock` (header X-Catalogo-Origen): el backend usa el almacén
+  /// simulado (ALMACEN_MODO=mock, o de respaldo si el real no responde).
+  static const origenAlmacenSimulado = 'almacen-mock';
+
+  final List<Producto> productos;
+
+  /// Valor del header `X-Catalogo-Origen` (almacen | almacen-mock | local),
+  /// null si el backend no lo envía.
+  final String? origenHeader;
+
+  /// Origen efectivo: el header si viene; si no, deducido de los productos.
+  String? get origen {
+    final h = origenHeader?.trim().toLowerCase();
+    if (h != null && h.isNotEmpty) return h;
+    return origenCatalogo(productos);
+  }
+}
+
 /// Origen del catálogo completo: `almacen` si algún producto vino del
 /// servicio de Almacén (el backend devuelve solo esos cuando responde),
 /// `local` si todos son locales, null si el backend no informa el origen.

@@ -15,6 +15,7 @@ class SecureSettingsRepository implements SettingsRepository {
   SecureSettingsRepository(this._storage);
 
   static const _kBaseUrl = 'api_base_url';
+  static const _kModo = 'modo_conexion';
 
   /// Clave de versiones previas de la app (API key); se borra al guardar.
   static const _kApiKeyObsoleta = 'api_key';
@@ -25,9 +26,13 @@ class SecureSettingsRepository implements SettingsRepository {
   Future<ApiSettings> load() async {
     try {
       final baseUrl = await _storage.read(key: _kBaseUrl);
-      return (baseUrl == null || baseUrl.isEmpty)
-          ? ApiSettings.defaults
-          : ApiSettings(baseUrl: baseUrl);
+      final modo = ModoConexion.fromCode(await _storage.read(key: _kModo));
+      return ApiSettings(
+        baseUrl: (baseUrl == null || baseUrl.isEmpty)
+            ? ApiSettings.defaultBaseUrl
+            : baseUrl,
+        modo: modo,
+      );
     } on Exception {
       // Keystore corrupto o no disponible: arrancar con valores por defecto.
       return ApiSettings.defaults;
@@ -37,6 +42,7 @@ class SecureSettingsRepository implements SettingsRepository {
   @override
   Future<void> save(ApiSettings settings) async {
     await _storage.write(key: _kBaseUrl, value: settings.normalizedBaseUrl);
+    await _storage.write(key: _kModo, value: settings.modo.code);
     await _storage.delete(key: _kApiKeyObsoleta);
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/api/api_client.dart';
+import '../../../data/mock/mock_backend.dart';
 import '../../../data/repositories/api_repositories.dart';
 import '../../../domain/api_exception.dart';
 import '../../../domain/entities/api_settings.dart';
@@ -38,7 +39,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void initState() {
     super.initState();
     _urlCtrl = TextEditingController(text: ref.read(settingsProvider).baseUrl);
+    _modo = ref.read(settingsProvider).modo;
   }
+
+  late ModoConexion _modo;
 
   @override
   void dispose() {
@@ -47,19 +51,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   ApiSettings get _formSettings =>
-      ApiSettings(baseUrl: _urlCtrl.text);
+      ApiSettings(baseUrl: _urlCtrl.text, modo: _modo);
 
   Future<void> _guardar() async {
-    if (!_formKey.currentState!.validate()) return;
-    final cambiaServidor = _formSettings.normalizedBaseUrl !=
-        ref.read(settingsProvider).normalizedBaseUrl;
+    if (_modo == ModoConexion.api && !_formKey.currentState!.validate()) return;
+    final cambiaServidor = _formSettings.claveServidor !=
+        ref.read(settingsProvider).claveServidor;
     if (cambiaServidor && ref.read(sesionProvider) != null) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Cambiar de servidor'),
           content: const Text(
-            'Al cambiar la URL se cierra la sesión actual. ¿Continuar?',
+            'Al cambiar de servidor o de modo se cierra la sesión actual. '
+            '¿Continuar?',
           ),
           actions: [
             TextButton(
@@ -89,7 +94,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// Prueba con lo escrito en el formulario (aunque aún no se haya guardado)
   /// y con la sesión actual.
   Future<void> _probar() async {
-    if (!_formKey.currentState!.validate()) return;
+    final demo = _modo == ModoConexion.demo;
+    if (!demo && !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _probando = true;
@@ -97,8 +103,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
 
     final api = ApiClient(
-      httpClient: ref.read(httpClientProvider),
-      settings: _formSettings,
+      httpClient: demo
+          ? ref.read(mockBackendProvider).cliente()
+          : ref.read(realHttpClientProvider),
+      settings: demo
+          ? const ApiSettings(baseUrl: MockBackend.baseUrl, modo: ModoConexion.demo)
+          : _formSettings,
       token: ref.read(sesionProvider)?.token,
       timeout: const Duration(seconds: 8),
     );
@@ -171,12 +181,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 16),
 
             // ---- Servidor
-            Text('Servidor', style: theme.textTheme.titleMedium),
+            Text('Conexión', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
+            SegmentedButton<ModoConexion>(
+              segments: const [
+                ButtonSegment(
+                  value: ModoConexion.api,
+                  label: Text('Servidor'),
+                  icon: Icon(Icons.dns_outlined),
+                ),
+                ButtonSegment(
+                  value: ModoConexion.demo,
+                  label: Text('Demo sin backend'),
+                  icon: Icon(Icons.science_outlined),
+                ),
+              ],
+              selected: {_modo},
+              onSelectionChanged: (sel) => setState(() {
+                _modo = sel.first;
+                _resultados = const [];
+              }),
+            ),
+            const SizedBox(height: 12),
+            if (_modo == ModoConexion.demo)
+              Text(
+                'Demo: datos de ejemplo en memoria (clientes, productos, '
+                'facturas y SUNAT simulado). No llama a ningún servidor y se '
+                'reinicia al cerrar la app. Pulsa Guardar para aplicarlo.',
+                style: theme.textTheme.bodySmall,
+              ),
             Form(
               key: _formKey,
               child: Column(
                 children: [
+                  if (_modo == ModoConexion.api)
                   TextFormField(
                     controller: _urlCtrl,
                     decoration: const InputDecoration(

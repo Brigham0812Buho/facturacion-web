@@ -36,6 +36,27 @@ iOS (`NSAllowsLocalNetworking`) y corre `flutter pub get`:
 powershell -ExecutionPolicy Bypass -File tool\setup_platforms.ps1
 ```
 
+## Modo Demo (sin backend)
+
+En el login (y en Configuración) se elige **Servidor** o **Demo sin backend**.
+En Demo la app no llama a ningún servidor: un backend simulado en memoria
+(`lib/data/mock/mock_backend.dart`, un `MockClient` de `package:http`)
+responde con el mismo contrato JSON y los mismos errores que facturacion-api.
+Así se prueban todas las pantallas con el mismo `ApiClient`, mappers y
+repositorios del modo real.
+
+- Usuarios: `admin` / `admin123` (ADMIN) y `vendedor` / `vendedor123`.
+- Datos de ejemplo:
+  - 3 clientes (2 con RUC y 1 con DNI);
+  - 6 productos "del Almacén", entre ellos uno sin stock, uno inactivo, uno
+    con ICBPER, uno exonerado de IGV y uno con ISC.
+- Calcula IGV, ISC e ICBPER, descuenta stock y numera F001 y B001.
+- SUNAT arranca en modo simulación. Un ADMIN puede pasar a beta, y entonces
+  "Reenviar a SUNAT" da ACEPTADO.
+- La venta en almacén queda REGISTRADA.
+- Todo se reinicia al cerrar la app. El historial local de Demo va aparte del
+  de cualquier servidor.
+
 ## Correr la app apuntando al backend local
 
 ```powershell
@@ -82,7 +103,9 @@ Los tests no necesitan el backend: usan `MockClient` de `package:http`.
   JSON UTF-8, 401 → cierre de sesión, red caída, timeout, 204) y repositorios.
 - `test/domain/documento_y_draft_test.dart`: DNI/RUC, ajuste de stock,
   borrador de factura (FACTURA solo con RUC, totales) y estados SUNAT.
-- `test/widget_test.dart`: arranque sin sesión, con sesión y con sesión vencida.
+- `test/widget_test.dart`: arranque sin sesión, con sesión y con sesión vencida, y login + catálogo en modo Demo.
+- `test/data/mock_backend_test.dart`: modo Demo de punta a punta (login,
+  datos de ejemplo, cálculo de la factura, errores de negocio, SUNAT y almacén).
 
 ## Arquitectura
 
@@ -123,6 +146,12 @@ del Almacén ya enlazados con un `id` local, y cada uno trae
 Productos y al elegir productos para facturar. Los productos inactivos no
 aparecen en el selector, porque facturarlos daría `PRODUCT_INACTIVE`. Si el
 Almacén no responde, el backend usa su tabla local y la app lo avisa.
+
+Si facturacion-api usa el almacén simulado (`ALMACEN_MODO=mock`, o
+`ALMACEN_RESPALDO=mock` cuando el real no responde), responde con el header
+`X-Catalogo-Origen: almacen-mock` y la app muestra "Catálogo del Almacén
+simulado". En el caso de respaldo, las ventas quedan PENDIENTE para el
+Almacén real y se reintentan desde el detalle del comprobante.
 
 Cada comprobante trae `almacen: {estado, mensaje, intentos, ultimo_intento}`
 en `POST /facturas`, `GET /facturas/{id}` y `POST /facturas/{id}/registrar-almacen`.
