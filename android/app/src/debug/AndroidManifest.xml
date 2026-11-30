@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Necesario en desarrollo para hot reload y para llamar a la API. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!--
+      El backend local corre por HTTP (http://10.0.2.2:8000 desde el emulador).
+      Solo en debug/profile se permite tráfico sin TLS; en release usa HTTPS.
+    -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>
